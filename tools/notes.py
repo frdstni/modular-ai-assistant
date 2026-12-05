@@ -1,39 +1,28 @@
-import json
 
-NOTES_FILE = "data/notes.json"
+from sqlalchemy import select
+
+from storage.database import SessionLocal
+from storage.models import Note
 
 
 def load_notes() -> list:
-    try:
-        with open(NOTES_FILE, "r", encoding="utf-8") as file:
-            return json.load(file)
+    with SessionLocal() as session:
+        notes = session.scalars(
+            select(Note).order_by(Note.id)
+        ).all()
 
-    except (FileNotFoundError, json.JSONDecodeError):
-        return []
+        return [
+            {
+                "id": note.id,
+                "text": note.text,
+            }
+            for note in notes
+        ]
 
 
 def save_note(text: str) -> str:
-    notes = load_notes()
-
-    next_id = max(
-        (note["id"] for note in notes),
-        default=0,
-    ) + 1
-
-    new_note = {
-        "id": next_id,
-        "text": text,
-    }
-
-    notes.append(new_note)
-
-    with open(NOTES_FILE, "w", encoding="utf-8") as file:
-        json.dump(
-            notes,
-            file,
-            ensure_ascii=False,
-            indent=2,
-        )
+    with SessionLocal.begin() as session:
+        session.add(Note(text=text))
 
     return "Note saved successfully."
 

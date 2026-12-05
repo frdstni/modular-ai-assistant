@@ -1,4 +1,7 @@
+
 import json
+
+from sqlalchemy.exc import SQLAlchemyError
 
 from tools.registry import TOOLS
 
@@ -11,9 +14,19 @@ def execute_tool(item):
 
     try:
         arguments = json.loads(item.arguments)
+
+        if not isinstance(arguments, dict):
+            return None, "Tool arguments must be a JSON object."
+
         result = tool_function(**arguments)
 
         return result, None
 
-    except (json.JSONDecodeError, TypeError, ZeroDivisionError) as error:
+    except (
+        json.JSONDecodeError,
+        TypeError,
+        ValueError,
+        ZeroDivisionError,
+        SQLAlchemyError,
+    ) as error:
         return None, str(error)
