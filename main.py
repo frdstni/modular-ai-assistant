@@ -1,9 +1,16 @@
+
 from core.llm import ask_model_with_tools
 from tools.executor import execute_tool
 
+MAX_TOOL_ROUNDS = 8
+
 
 def main():
-    user_input = input("You: ")
+    user_input = input("You: ").strip()
+
+    if not user_input:
+        print("Assistant: Please enter a message.")
+        return
 
     input_items = [
         {
@@ -12,32 +19,42 @@ def main():
         }
     ]
 
-    response = ask_model_with_tools(input_items)
+    for round_number in range(MAX_TOOL_ROUNDS + 1):
 
-    input_items.extend(response.output)
+        response = ask_model_with_tools(input_items)
 
-    for item in response.output:
-        if item.type == "function_call":
+        function_calls = [
+            item
+            for item in response.output
+            if item.type == "function_call"
+        ]
+
+        if not function_calls:
+            print(f"Assistant: {response.output_text}")
+            return
+
+        if round_number == MAX_TOOL_ROUNDS:
+            print("Assistant: Maximum tool-call limit reached.")
+            return
+
+        input_items.extend(response.output)
+
+        for item in function_calls:
+
             result, error = execute_tool(item)
 
             if error:
-                print(f"Tool error: {error}")
-                return
+                tool_output = f"Tool execution error: {error}"
+            else:
+                tool_output = str(result)
 
             input_items.append(
                 {
                     "type": "function_call_output",
                     "call_id": item.call_id,
-                    "output": str(result),
+                    "output": tool_output,
                 }
             )
-
-            final_response = ask_model_with_tools(input_items)
-
-            print(f"Assistant: {final_response.output_text}")
-            return
-
-    print(f"Assistant: {response.output_text}")
 
 
 if __name__ == "__main__":

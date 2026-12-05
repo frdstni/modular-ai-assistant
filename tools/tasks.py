@@ -1,39 +1,33 @@
-import json
 
-TASKS_FILE = "data/tasks.json"
+from sqlalchemy import select
+
+from storage.database import SessionLocal
+from storage.models import Task
 
 
 def load_tasks() -> list:
-    try:
-        with open(TASKS_FILE, "r", encoding="utf-8") as file:
-            return json.load(file)
+    with SessionLocal() as session:
+        tasks = session.scalars(
+            select(Task).order_by(Task.id)
+        ).all()
 
-    except (FileNotFoundError, json.JSONDecodeError):
-        return []
+        return [
+            {
+                "id": task.id,
+                "title": task.title,
+                "completed": task.completed,
+            }
+            for task in tasks
+        ]
 
 
 def create_task(title: str) -> str:
-    tasks = load_tasks()
-
-    next_id = max(
-        (task["id"] for task in tasks),
-        default=0,
-    ) + 1
-
-    new_task = {
-        "id": next_id,
-        "title": title,
-        "completed": False,
-    }
-
-    tasks.append(new_task)
-
-    with open(TASKS_FILE, "w", encoding="utf-8") as file:
-        json.dump(
-            tasks,
-            file,
-            ensure_ascii=False,
-            indent=2,
+    with SessionLocal.begin() as session:
+        session.add(
+            Task(
+                title=title,
+                completed=False,
+            )
         )
 
     return "Task created successfully."
@@ -44,23 +38,15 @@ def list_tasks() -> list:
 
 
 def complete_task(task_id: int) -> str:
-    tasks = load_tasks()
+    with SessionLocal.begin() as session:
+        task = session.get(Task, task_id)
 
-    for task in tasks:
-        if task["id"] == task_id:
-            task["completed"] = True
+        if task is None:
+            return "Task not found."
 
-            with open(TASKS_FILE, "w", encoding="utf-8") as file:
-                json.dump(
-                    tasks,
-                    file,
-                    ensure_ascii=False,
-                    indent=2,
-                )
+        task.completed = True
 
-            return "Task completed successfully."
-
-    return "Task not found."
+    return "Task completed successfully."
 
 
 create_task_tool = {
