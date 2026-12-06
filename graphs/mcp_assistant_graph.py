@@ -1,6 +1,8 @@
 
 
+
 import asyncio
+import os
 import sys
 
 from langchain_core.messages import SystemMessage
@@ -98,6 +100,7 @@ async def main():
     server_parameters = StdioServerParameters(
         command=sys.executable,
         args=["-m", "mcp_integration.server"],
+        env=os.environ.copy(),
     )
 
     async with Client(server_parameters) as client:
@@ -162,4 +165,5 @@ async def main():
 
 if __name__ == "__main__":
     asyncio.run(main())
+
 

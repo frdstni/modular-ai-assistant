@@ -1,4 +1,5 @@
 
+
 services:
   postgres:
     image: postgres:17-alpine
@@ -11,7 +12,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
 
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
 
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -24,6 +25,36 @@ services:
       timeout: 5s
       retries: 10
       start_period: 10s
+
+  assistant:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: modular-ai-assistant
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+    environment:
+      PROJECT_NAME: ${PROJECT_NAME:-Modular AI Assistant}
+      MODEL_NAME: ${MODEL_NAME:-nvidia/nemotron-3-ultra-550b-a55b:free}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:?Set OPENROUTER_API_KEY in .env}
+
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-modular_ai_assistant}
+      POSTGRES_USER: ${POSTGRES_USER:-modular_ai_assistant}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+
+    stdin_open: true
+    tty: true
+
+    command:
+      - sh
+      - -c
+      - alembic upgrade head && exec python -m graphs.mcp_assistant_graph
 
 volumes:
   postgres_data:
